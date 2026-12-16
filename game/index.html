@@ -1,77 +1,889 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lantern Market — 12 Stalls, 84 Differences</title>
-<link rel="stylesheet" href="style.css">
+<title>Lantern Festival — Spot the Difference</title>
+<style>
+  :root{
+    --ink:#fff7e8; --dim:#cdbfe0; --panel:#241640; --panel2:#2f1d55;
+    --gold:#ffc94d; --red:#ff5d5d; --green:#5ee08a; --accent:#ff8a3d;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:"Segoe UI", system-ui, -apple-system, sans-serif;
+    background:radial-gradient(1200px 700px at 50% -10%, #4a2a7a 0%, #241640 55%, #160c2e 100%);
+    color:var(--ink); min-height:100vh; padding:14px 18px 18px;
+  }
+  header{display:flex; align-items:center; gap:14px; flex-wrap:wrap; max-width:1240px; margin:0 auto;}
+  h1{font-size:26px; letter-spacing:.5px;}
+  h1 .lamp{color:var(--gold);}
+  .modes{display:flex; gap:6px; margin-left:auto; flex-wrap:wrap;}
+  .modes button, .btn{
+    background:var(--panel2); color:var(--ink); border:1px solid #5a4390;
+    padding:8px 14px; border-radius:999px; font-size:14px; cursor:pointer; font-weight:600;
+  }
+  .modes button.active{background:var(--gold); color:#3a2400; border-color:var(--gold);}
+  .btn:hover,.modes button:hover{filter:brightness(1.15);}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#2a1200; font-size:17px; padding:12px 30px;}
+  .hud{display:flex; gap:10px; flex-wrap:wrap; max-width:1240px; margin:12px auto 0;}
+  .stat{background:rgba(20,10,44,.65); border:1px solid #4a3578; border-radius:12px; padding:7px 16px; min-width:104px;}
+  .stat .k{font-size:11px; text-transform:uppercase; letter-spacing:1.5px; color:var(--dim);}
+  .stat .v{font-size:21px; font-weight:800; line-height:1.15;}
+  .stat .v.combo-hot{color:var(--gold);}
+  #comboBarWrap{height:5px; border-radius:3px; background:#3a2566; margin-top:5px; overflow:hidden;}
+  #comboBar{height:100%; width:0%; border-radius:3px;
+    background:linear-gradient(90deg,var(--accent),var(--gold)); transition:width .12s linear;}
+  .story{max-width:1240px; margin:12px auto 0; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;}
+  .story h2{font-size:20px; color:var(--gold);}
+  .story p{color:var(--dim); font-size:15px;}
+  .dots{display:flex; gap:5px; margin-left:auto; flex-wrap:wrap;}
+  .dots button{width:26px; height:26px; border-radius:50%; border:1px solid #5a4390; background:var(--panel2);
+    color:var(--dim); font-size:11px; font-weight:700; cursor:pointer;}
+  .dots button.done{background:#7a4d12; color:var(--gold); border-color:var(--gold);}
+  .dots button.now{background:var(--gold); color:#3a2400; border-color:var(--gold);}
+  .dots button:disabled{opacity:.35; cursor:default;}
+  .boards{display:flex; gap:16px; max-width:1240px; margin:12px auto 0;}
+  .board{flex:1 1 0; background:rgba(20,10,44,.65); border:1px solid #4a3578; border-radius:16px; padding:10px;}
+  .board .tag{font-size:12px; font-weight:800; letter-spacing:2px; color:var(--dim); text-align:center; padding:2px 0 8px;}
+  .board .tag b{color:var(--gold);}
+  canvas{width:100%; height:auto; display:block; border-radius:10px; cursor:crosshair; touch-action:manipulation;}
+  .board.shake{animation:shake .3s;}
+  @keyframes shake{25%{transform:translateX(-5px)} 75%{transform:translateX(5px)}}
+  footer{max-width:1240px; margin:12px auto 0; display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
+  #found{font-size:18px; font-weight:800;}
+  #found .pip{display:inline-block; width:15px; height:15px; border-radius:50%; border:2px solid var(--gold);
+    margin-right:4px; vertical-align:-2px;}
+  #found .pip.on{background:var(--gold);}
+  #msg{color:var(--dim); font-size:15px; min-height:20px;}
+  footer .spacer{flex:1;}
+  .overlay{position:fixed; inset:0; background:rgba(12,5,30,.72); display:flex; align-items:center;
+    justify-content:center; z-index:10; padding:18px;}
+  .overlay[hidden]{display:none;}
+  .card{background:linear-gradient(160deg,#3a2168,#241640); border:1px solid #6a4fa8; border-radius:22px;
+    padding:34px 42px; text-align:center; max-width:640px; width:100%;
+    box-shadow:0 24px 70px rgba(0,0,0,.55);}
+  .card h2{font-size:40px; line-height:1.1;}
+  .card h2 .lamp{color:var(--gold);}
+  .card .sub{color:var(--dim); margin:12px 0 20px; font-size:16px; line-height:1.5;}
+  .modegrid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:22px; text-align:left;}
+  .modegrid div{background:rgba(20,10,44,.6); border:1px solid #4a3578; border-radius:14px; padding:12px 14px;}
+  .modegrid b{color:var(--gold); display:block; margin-bottom:3px; font-size:15px;}
+  .modegrid span{color:var(--dim); font-size:13px; line-height:1.4; display:block;}
+  .stars{font-size:52px; letter-spacing:8px; color:#5a4390; margin:8px 0;}
+  .stars .on{color:var(--gold); text-shadow:0 0 18px rgba(255,201,77,.7);}
+  .breakdown{margin:14px auto 22px; max-width:340px; text-align:left; font-size:16px;}
+  .breakdown div{display:flex; justify-content:space-between; padding:5px 2px; border-bottom:1px dashed #4a3578;}
+  .breakdown .total{font-weight:800; color:var(--gold); font-size:19px; border-bottom:none;}
+  #progressLine{color:var(--dim); font-size:14px; margin-top:16px;}
+  @media (max-width:820px){
+    .boards{flex-direction:column;}
+    h1{font-size:21px;} .card{padding:24px 20px;} .card h2{font-size:30px;}
+    .modegrid{grid-template-columns:1fr;}
+  }
+</style>
 </head>
 <body>
-<main id="app">
-  <header id="masthead">
-    <div class="brand">
-      <span class="brand-lantern" aria-hidden="true"></span>
-      <div>
-        <h1>Lantern Market</h1>
-        <p>12 stalls · 84 differences · light every festival lantern</p>
-      </div>
+<header>
+  <h1><span class="lamp">&#9679;</span> Lantern Festival <span style="color:var(--dim);font-size:16px;">spot the difference</span></h1>
+  <nav class="modes" id="modes">
+    <button data-mode="story" class="active">Story · 18 levels</button>
+    <button data-mode="blitz">Blitz · 90s</button>
+    <button data-mode="daily">Daily Lantern</button>
+    <button data-mode="hardcore">Hardcore</button>
+  </nav>
+</header>
+
+<div class="hud">
+  <div class="stat"><div class="k">Score</div><div class="v" id="score">0</div></div>
+  <div class="stat"><div class="k" id="timeK">Time</div><div class="v" id="time">0:00</div></div>
+  <div class="stat"><div class="k">Combo</div><div class="v" id="combo">x1</div><div id="comboBarWrap"><div id="comboBar"></div></div></div>
+  <div class="stat"><div class="k">Mistakes</div><div class="v" id="mistakes">0</div></div>
+  <div class="stat"><div class="k">Best</div><div class="v" id="best">0</div></div>
+</div>
+
+<div class="story">
+  <h2 id="levelName">Level 1 · First Lantern</h2>
+  <p id="levelStory"></p>
+  <div class="dots" id="dots"></div>
+</div>
+
+<div class="boards">
+  <div class="board" id="boardL"><div class="tag">ORIGINAL</div><canvas id="cvL" width="560" height="420"></canvas></div>
+  <div class="board" id="boardR"><div class="tag" id="tagR">FIND THE <b>CHANGES</b></div><canvas id="cvR" width="560" height="420"></canvas></div>
+</div>
+
+<footer>
+  <div id="found"></div>
+  <div id="msg">Click a difference on either picture.</div>
+  <div class="spacer"></div>
+  <button class="btn" id="hintBtn">Hint (3)</button>
+  <button class="btn" id="soundBtn">Sound: on</button>
+  <button class="btn" id="restartBtn">Restart level</button>
+</footer>
+
+<div class="overlay" id="menu">
+  <div class="card">
+    <h2><span class="lamp">&#9679;</span> Lantern Festival</h2>
+    <p class="sub">Eighteen festival nights, one street that keeps changing.
+      Find every difference between the two pictures — lanterns, signs, Mochi the cat,
+      and in the Mirror Market, a whole reflected world.</p>
+    <div class="modegrid">
+      <div><b>Story · 18 levels</b><span>Follow Mei hanging 18 lanterns. 5 to 9 differences, mirror levels, stars and saved progress.</span></div>
+      <div><b>Blitz · 90 seconds</b><span>One clock, endless streets. Chain combos to multiply your score before time runs out.</span></div>
+      <div><b>Daily Lantern</b><span>One shared puzzle per day, seeded by the date. Keep your streak alive.</span></div>
+      <div><b>Hardcore</b><span>No hints, three mistakes ends the night, 1.5x score. For sharp eyes only.</span></div>
     </div>
-    <nav id="level-picker" aria-label="Choose a stall">
-      <button type="button" data-level="0" class="level-tab" title="1 · Fruit Stall">1</button>
-      <button type="button" data-level="1" class="level-tab" title="2 · Lantern Wall">2</button>
-      <button type="button" data-level="2" class="level-tab" title="3 · Noodle Cart">3</button>
-      <button type="button" data-level="3" class="level-tab" title="4 · Tea House">4</button>
-      <button type="button" data-level="4" class="level-tab" title="5 · Spice Market">5</button>
-      <button type="button" data-level="5" class="level-tab" title="6 · Flower Cart">6</button>
-      <button type="button" data-level="6" class="level-tab" title="7 · Sweet Shop">7</button>
-      <button type="button" data-level="7" class="level-tab" title="8 · Paper Suns">8</button>
-      <button type="button" data-level="8" class="level-tab mirror-tab" title="9 · Dumpling Den — Mirror Mode">9</button>
-      <button type="button" data-level="9" class="level-tab mirror-tab" title="10 · Jasmine Tea — Mirror Mode">10</button>
-      <button type="button" data-level="10" class="level-tab mirror-tab" title="11 · Orchid Cart — Mirror Mode">11</button>
-      <button type="button" data-level="11" class="level-tab mirror-tab" title="12 · Festival Gate — Mirror Mode">12</button>
-    </nav>
-  </header>
+    <button class="btn primary" id="playBtn">Play Story</button>
+    <div id="progressLine"></div>
+  </div>
+</div>
 
-  <section id="level-banner" aria-label="Current stall">
-    <span id="level-chip">Level 1/12</span>
-    <span id="level-name">Fruit Stall</span>
-    <span id="mirror-badge" hidden>Mirror Mode · right picture flipped</span>
-    <span id="lanterns-lit">Festival lanterns lit 0/12</span>
-    <span id="progress-segments" aria-hidden="true">
-      <span class="segment"></span><span class="segment"></span><span class="segment"></span><span class="segment"></span><span class="segment"></span><span class="segment"></span><span class="segment"></span>
-    </span>
-  </section>
+<div class="overlay" id="win" hidden>
+  <div class="card">
+    <h2 id="winTitle">Level complete!</h2>
+    <div class="stars" id="winStars"></div>
+    <div class="breakdown" id="winBreakdown"></div>
+    <button class="btn primary" id="nextBtn">Next level</button>
+    <button class="btn" id="menuBtn">Menu</button>
+  </div>
+</div>
 
-  <section id="hud" aria-label="Game status">
-    <div id="found-counter">Found 0/7 · <strong>7 left</strong></div>
-    <div id="combo-badge">Combo ×0</div>
-    <div id="timer-box">
-      <span id="timer-label">Time left</span>
-      <span id="timer">3:00</span>
-      <span id="timer-track"><span id="timer-fill"></span></span>
-    </div>
-    <div id="score-box">Score <strong id="score">0</strong></div>
-    <button type="button" id="hint-button">Hint (3)</button>
-    <button type="button" id="restart-button">Restart</button>
-  </section>
+<script>
+"use strict";
+/* ---------- shared level logic (mirrors main.ts) ---------- */
+const SCENE_W = 560, SCENE_H = 420, TOTAL_LEVELS = 18;
+function rng(seed){ let a = seed >>> 0; return () => {
+  a |= 0; a = (a + 0x6d2b79f5) | 0;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};}
+const LEVEL_NAMES = [
+  ["First Lantern","Mei lights the first lantern of the festival."],
+  ["Tea Stall Row","Old Chen brews jasmine tea for the whole street."],
+  ["Paper Moon","A paper moon rises over the tiled roofs."],
+  ["Cat on the Crates","Mochi the cat guards the festival crates."],
+  ["Balloon Seller","Auntie Lin sells balloons shaped like goldfish."],
+  ["Rain Umbrellas","A soft rain makes every umbrella glow."],
+  ["Flag Alley","Prayer flags flutter above the narrow alley."],
+  ["Noodle Steam","Steam curls from the busiest noodle stall."],
+  ["Mirror Market I","The mirror stalls open — left and right swap places."],
+  ["Mirror Market II","Reflections multiply in the glass lantern shop."],
+  ["Mirror Market III","Even the cat looks twice at her reflection."],
+  ["Mirror Market IV","The last mirror stall hides the trickiest changes."],
+  ["Firefly Bridge","Fireflies gather where the canal bends."],
+  ["Drum Tower","The drum tower counts down to the parade."],
+  ["Koi Canal","Koi lanterns swim along the dark canal."],
+  ["Firework Eve","The sky rehearses for tomorrow's fireworks."],
+  ["Grand Parade","Every stall on the street joins the parade."],
+  ["The Eighteenth Lantern","Mei hangs the final lantern. The festival is whole."],
+];
+const ANCHORS = [
+  { kind: "moon-size", x: 492, y: 52, r: 34, label: "The moon changed size" },
+  { kind: "star-missing", x: 96, y: 44, r: 24, label: "A bright star vanished" },
+  { kind: "lantern-color", x: 70, y: 118, r: 26, label: "A lantern changed colour" },
+  { kind: "lantern-color", x: 196, y: 96, r: 26, label: "A lantern changed colour" },
+  { kind: "lantern-color", x: 322, y: 118, r: 26, label: "A lantern changed colour" },
+  { kind: "lantern-color", x: 448, y: 96, r: 26, label: "A lantern changed colour" },
+  { kind: "lantern-missing", x: 133, y: 142, r: 24, label: "A lantern is missing" },
+  { kind: "lantern-missing", x: 385, y: 142, r: 24, label: "A lantern is missing" },
+  { kind: "window-lit", x: 72, y: 196, r: 22, label: "A window went dark" },
+  { kind: "window-lit", x: 490, y: 196, r: 22, label: "A window lit up" },
+  { kind: "sign-text", x: 140, y: 238, r: 30, label: "The stall sign changed" },
+  { kind: "sign-text", x: 420, y: 238, r: 30, label: "The stall sign changed" },
+  { kind: "stall-awning", x: 140, y: 272, r: 34, label: "An awning changed stripes" },
+  { kind: "stall-awning", x: 420, y: 272, r: 34, label: "An awning changed stripes" },
+  { kind: "balloon-color", x: 262, y: 180, r: 24, label: "A balloon changed colour" },
+  { kind: "umbrella-color", x: 308, y: 300, r: 28, label: "An umbrella changed colour" },
+  { kind: "flag-flip", x: 280, y: 66, r: 26, label: "A flag flipped direction" },
+  { kind: "cat-position", x: 96, y: 356, r: 28, label: "Mochi the cat moved" },
+  { kind: "crate-count", x: 470, y: 362, r: 30, label: "A crate appeared" },
+  { kind: "crate-count", x: 196, y: 368, r: 28, label: "A crate disappeared" },
+];
+function differenceCount(i){ return i < 4 ? 5 : i < 8 ? 6 : i < 12 ? 7 : i < 16 ? 8 : 9; }
+function buildLevel(index, seedOverride){
+  const [name, story] = LEVEL_NAMES[index % TOTAL_LEVELS];
+  const seed = seedOverride !== undefined ? seedOverride : 1000 + index * 7919;
+  const rand = rng(seed);
+  const pool = [...ANCHORS];
+  for (let i = pool.length - 1; i > 0; i--){
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return { index, name, story, seed, mirror: index >= 8 && index < 12,
+    differences: pool.slice(0, differenceCount(index)).map((a, i) => ({ id: "d" + i, ...a })) };
+}
+function dailyLevel(date){
+  const d = date || new Date();
+  const key = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  const lvl = buildLevel(key % TOTAL_LEVELS, key * 31 + 7);
+  return { ...lvl, name: "Daily Lantern", story: "One shared puzzle for today. Come back tomorrow." };
+}
+/* ---------- scene painting ---------- */
+const PALETTES = [
+  ["#2b1a5e", "#7a2d6b", "#ff9e57"], ["#14264f", "#3d2a72", "#ffb35c"],
+  ["#1d1445", "#5b2a6e", "#ff8a5c"], ["#0f2b3d", "#274b6d", "#ffc46b"],
+  ["#33184f", "#8a2d5e", "#ffa257"], ["#16283f", "#33507a", "#ffd27a"],
+];
+const LANTERN_COLORS = ["#ff5d4d", "#ffc94d", "#ff8a3d", "#ff6b9d", "#ffe08a", "#ff7043"];
+function rr(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function lantern(ctx, x, y, color, s){
+  const w = 30 * s, h = 38 * s;
+  ctx.save();
+  ctx.shadowColor = color; ctx.shadowBlur = 22 * s;
+  const g = ctx.createRadialGradient(x, y, 2, x, y, w);
+  g.addColorStop(0, "#fff6d8"); g.addColorStop(0.35, color); g.addColorStop(1, color);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = "rgba(90,30,20,.55)"; ctx.lineWidth = 1.4;
+  for (const f of [-0.62, -0.32, 0, 0.32, 0.62]){
+    ctx.beginPath();
+    ctx.ellipse(x, y, Math.abs(f) * w / 2 + 1, h / 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#7a3b12";
+  ctx.fillRect(x - 6 * s, y - h / 2 - 4 * s, 12 * s, 5 * s);
+  ctx.fillRect(x - 6 * s, y + h / 2 - 1 * s, 12 * s, 5 * s);
+  ctx.strokeStyle = "#ffc94d"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x, y + h / 2 + 4 * s); ctx.lineTo(x, y + h / 2 + 15 * s); ctx.stroke();
+  ctx.fillStyle = "#ff5d4d";
+  ctx.beginPath(); ctx.moveTo(x - 4 * s, y + h / 2 + 15 * s);
+  ctx.lineTo(x + 4 * s, y + h / 2 + 15 * s); ctx.lineTo(x, y + h / 2 + 27 * s); ctx.fill();
+}
+function stall(ctx, cx, sign, awningA, awningB, goods){
+  // posts + counter
+  ctx.fillStyle = "#4a2c17";
+  ctx.fillRect(cx - 64, 246, 7, 140); ctx.fillRect(cx + 57, 246, 7, 140);
+  ctx.fillStyle = "#6b3f1d"; ctx.fillRect(cx - 68, 330, 136, 14);
+  ctx.fillStyle = "#54300f"; ctx.fillRect(cx - 62, 344, 124, 42);
+  ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 2;
+  for (let i = 1; i < 4; i++){ ctx.beginPath(); ctx.moveTo(cx - 62, 344 + i * 10); ctx.lineTo(cx + 62, 344 + i * 10); ctx.stroke(); }
+  // goods on the counter: jars, bowls, skewers
+  const rand = rng(cx * 13 + 5);
+  for (let i = 0; i < 7; i++){
+    const gx = cx - 52 + i * 17, gh = 14 + rand() * 16;
+    ctx.fillStyle = goods[i % goods.length];
+    rr(ctx, gx, 330 - gh, 13, gh, 4); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(gx + 2, 330 - gh + 3, 3, gh - 7);
+  }
+  // hanging sign
+  ctx.strokeStyle = "#2c1a08"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx - 34, 246); ctx.lineTo(cx - 34, 224);
+  ctx.moveTo(cx + 34, 246); ctx.lineTo(cx + 34, 224); ctx.stroke();
+  ctx.fillStyle = "#8a1f1f"; rr(ctx, cx - 46, 220, 92, 36, 7); ctx.fill();
+  ctx.strokeStyle = "#ffc94d"; ctx.lineWidth = 2.5; rr(ctx, cx - 46, 220, 92, 36, 7); ctx.stroke();
+  ctx.fillStyle = "#ffe9b0"; ctx.font = "800 19px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(sign, cx, 239);
+  // striped awning with scalloped edge
+  for (let i = 0; i < 8; i++){
+    ctx.fillStyle = i % 2 ? awningA : awningB;
+    const x0 = cx - 72 + i * 18;
+    ctx.beginPath();
+    ctx.moveTo(x0, 292); ctx.lineTo(x0 + 9, 258); ctx.lineTo(x0 + 27, 258); ctx.lineTo(x0 + 18, 292);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(x0 + 9, 292, 9, 0, Math.PI); ctx.fill();
+  }
+  // warm light under the awning
+  const g = ctx.createRadialGradient(cx, 312, 6, cx, 312, 95);
+  g.addColorStop(0, "rgba(255,190,90,.5)"); g.addColorStop(1, "rgba(255,190,90,0)");
+  ctx.fillStyle = g; ctx.fillRect(cx - 95, 252, 190, 140);
+}
+function person(ctx, x, groundY, h, coat, hat){
+  ctx.fillStyle = "rgba(0,0,0,.35)";
+  ctx.beginPath(); ctx.ellipse(x, groundY + 3, h * 0.24, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.moveTo(x - h * 0.17, groundY); ctx.quadraticCurveTo(x - h * 0.2, groundY - h * 0.62, x - h * 0.1, groundY - h * 0.78);
+  ctx.lineTo(x + h * 0.1, groundY - h * 0.78);
+  ctx.quadraticCurveTo(x + h * 0.2, groundY - h * 0.62, x + h * 0.17, groundY);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#f2c79b";
+  ctx.beginPath(); ctx.arc(x, groundY - h * 0.88, h * 0.11, 0, Math.PI * 2); ctx.fill();
+  if (hat){
+    ctx.fillStyle = hat;
+    ctx.beginPath(); ctx.ellipse(x, groundY - h * 0.95, h * 0.2, h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, groundY - h * 0.95, h * 0.11, Math.PI, 0); ctx.fill();
+  }
+}
+function crate(ctx, x, y, s){
+  ctx.fillStyle = "#8a5a2b"; ctx.fillRect(x - s / 2, y - s / 2, s, s);
+  ctx.strokeStyle = "#5e3a14"; ctx.lineWidth = 3; ctx.strokeRect(x - s / 2, y - s / 2, s, s);
+  ctx.beginPath();
+  ctx.moveTo(x - s / 2, y - s / 2); ctx.lineTo(x + s / 2, y + s / 2);
+  ctx.moveTo(x + s / 2, y - s / 2); ctx.lineTo(x - s / 2, y + s / 2); ctx.stroke();
+}
+function cat(ctx, x, y, flip){
+  ctx.save(); ctx.translate(x, y); ctx.scale(flip, 1);
+  ctx.fillStyle = "rgba(0,0,0,.35)";
+  ctx.beginPath(); ctx.ellipse(0, 26, 24, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#e88f3a"; ctx.lineWidth = 7; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-14, 18); ctx.quadraticCurveTo(-30, 6, -24, -14); ctx.stroke();
+  ctx.fillStyle = "#f59b45";
+  ctx.beginPath(); ctx.ellipse(0, 8, 17, 19, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(6, -14, 13, 0, Math.PI * 2); ctx.fill();
+  for (const e of [-4, 14]){
+    ctx.beginPath(); ctx.moveTo(e - 5, -22); ctx.lineTo(e, -34); ctx.lineTo(e + 6, -22); ctx.fill();
+  }
+  ctx.fillStyle = "#fff3e0";
+  ctx.beginPath(); ctx.ellipse(3, 14, 9, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#c96a1e"; ctx.lineWidth = 3;
+  for (const sy of [-2, 6]){ ctx.beginPath(); ctx.moveTo(-14, sy); ctx.lineTo(-6, sy + 3); ctx.stroke(); }
+  ctx.fillStyle = "#26221f";
+  ctx.beginPath(); ctx.arc(11, -15, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ff8fa3";
+  ctx.beginPath(); ctx.arc(18, -10, 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = flip > 0 ? "#d63b3b" : "#2b8a8a"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(6, -6, 11, 0.25, Math.PI - 0.25); ctx.stroke();
+  ctx.fillStyle = "#ffc94d";
+  ctx.beginPath(); ctx.arc(6, 5, 3.4, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawScene(ctx, level, changed){
+  const diff = new Set(level.differences.map(d => d.kind + "@" + d.x));
+  const has = (kind, x) => changed && diff.has(kind + "@" + x);
+  const pal = PALETTES[level.index % PALETTES.length];
+  const sky = ctx.createLinearGradient(0, 0, 0, SCENE_H);
+  sky.addColorStop(0, pal[0]); sky.addColorStop(0.62, pal[1]); sky.addColorStop(1, pal[2]);
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+  // stars
+  const rand = rng(level.seed * 3 + 11);
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  for (let i = 0; i < 90; i++){
+    const sx = rand() * SCENE_W, sy = rand() * 190, sr = rand() * 1.6 + 0.4;
+    ctx.globalAlpha = 0.35 + rand() * 0.65;
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // the bright star (mutable)
+  if (!has("star-missing", 96)){
+    ctx.save(); ctx.translate(96, 44);
+    ctx.fillStyle = "#fff7cf"; ctx.shadowColor = "#ffe98a"; ctx.shadowBlur = 14;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++){
+      const a = i * Math.PI / 4, rad = i % 2 ? 4.5 : 13;
+      ctx[i ? "lineTo" : "moveTo"](Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  // moon (mutable size)
+  const moonR = has("moon-size", 492) ? 15 : 25;
+  ctx.save(); ctx.shadowColor = "#ffeeb8"; ctx.shadowBlur = 30;
+  ctx.fillStyle = "#fff3c4";
+  ctx.beginPath(); ctx.arc(492, 52, moonR, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  ctx.fillStyle = "rgba(214,178,110,.5)";
+  for (const [cx, cy, cr] of [[-7, -4, 4.5], [6, 7, 3.4], [3, -10, 2.6]]){
+    ctx.beginPath(); ctx.arc(492 + cx * moonR / 25, 52 + cy * moonR / 25, cr * moonR / 25, 0, Math.PI * 2); ctx.fill();
+  }
+  // drum tower silhouette, centre background
+  ctx.fillStyle = "rgba(24,12,48,.88)";
+  ctx.fillRect(252, 128, 56, 190);
+  ctx.beginPath(); ctx.moveTo(240, 130); ctx.lineTo(280, 96); ctx.lineTo(320, 130); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(246, 176); ctx.lineTo(280, 150); ctx.lineTo(314, 176); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#ffd98a";
+  ctx.beginPath(); ctx.arc(280, 205, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#7a3b12"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(280, 205, 15, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(280, 205); ctx.lineTo(280, 194); ctx.moveTo(280, 205); ctx.lineTo(289, 209); ctx.stroke();
+  // rooftops
+  ctx.fillStyle = "rgba(30,16,58,.92)";
+  const roofs = [[0, 168, 120], [104, 148, 130], [330, 150, 126], [440, 166, 120]];
+  for (const [rx, ry, rw] of roofs){
+    ctx.fillRect(rx, ry, rw, 250);
+    ctx.beginPath();
+    ctx.moveTo(rx - 8, ry + 4); ctx.quadraticCurveTo(rx + rw / 2, ry - 30, rx + rw + 8, ry + 4);
+    ctx.quadraticCurveTo(rx + rw / 2, ry - 12, rx - 8, ry + 4); ctx.fill();
+  }
+  // side buildings with windows (two mutable)
+  for (const bx of [8, 464]){
+    ctx.fillStyle = "#2e1a52"; ctx.fillRect(bx, 158, 88, 234);
+    ctx.fillStyle = "#1d0f3a";
+    ctx.beginPath(); ctx.moveTo(bx - 6, 160); ctx.lineTo(bx + 44, 128); ctx.lineTo(bx + 94, 160); ctx.closePath(); ctx.fill();
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 2; col++){
+      const wx = bx + 14 + col * 38, wy = 178 + row * 52;
+      const isAnchorL = bx === 8 && row === 0 && col === 1;
+      const isAnchorR = bx === 464 && row === 0 && col === 0;
+      let lit = (row * 2 + col + (bx === 8 ? 0 : 1)) % 3 !== 2;
+      if (isAnchorL) lit = !has("window-lit", 72);
+      if (isAnchorR) lit = has("window-lit", 490);
+      ctx.fillStyle = lit ? "#ffd98a" : "#191038";
+      if (lit){ ctx.save(); ctx.shadowColor = "#ffca66"; ctx.shadowBlur = 12; }
+      rr(ctx, wx, wy, 24, 32, 3); ctx.fill();
+      if (lit) ctx.restore();
+      ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(wx + 12, wy); ctx.lineTo(wx + 12, wy + 32);
+      ctx.moveTo(wx, wy + 16); ctx.lineTo(wx + 24, wy + 16); ctx.stroke();
+    }
+  }
+  // prayer-flag string (one mutable flag)
+  ctx.strokeStyle = "rgba(20,10,40,.8)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(150, 40); ctx.quadraticCurveTo(280, 84, 410, 40); ctx.stroke();
+  const flagCols = ["#4da3ff", "#ffffff", "#ff5d4d", "#5ee08a", "#ffc94d"];
+  for (let i = 0; i < 9; i++){
+    const t = i / 8, fx = 150 + t * 260, fy = 40 + Math.sin(t * Math.PI) * 22;
+    const flip = (i === 4 && has("flag-flip", 280)) ? -1 : 1;
+    ctx.fillStyle = flagCols[i % flagCols.length];
+    ctx.beginPath();
+    ctx.moveTo(fx - 11 * flip, fy); ctx.lineTo(fx + 11 * flip, fy + 3); ctx.lineTo(fx - 11 * flip, fy + 17);
+    ctx.closePath(); ctx.fill();
+  }
+  // lantern strings
+  const lanternRow = [
+    [70, 118, 0], [196, 96, 1], [322, 118, 2], [448, 96, 3],
+    [20, 150, 4], [133, 142, 5], [259, 152, 0], [385, 142, 1], [511, 140, 2],
+  ];
+  ctx.strokeStyle = "rgba(20,10,40,.75)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-6, 62); ctx.quadraticCurveTo(280, 118, 566, 62); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-6, 104); ctx.quadraticCurveTo(280, 160, 566, 104); ctx.stroke();
+  for (const [lx, ly, ci] of lanternRow){
+    if (has("lantern-missing", lx)) continue;
+    const changedColor = has("lantern-color", lx);
+    ctx.strokeStyle = "rgba(20,10,40,.8)";
+    ctx.beginPath(); ctx.moveTo(lx, ly - 34); ctx.lineTo(lx, ly - 21); ctx.stroke();
+    lantern(ctx, lx, ly, changedColor ? "#2fd4c4" : LANTERN_COLORS[ci], 1);
+  }
+  // ground + reflections
+  const ground = ctx.createLinearGradient(0, 386, 0, SCENE_H);
+  ground.addColorStop(0, "#3a2158"); ground.addColorStop(1, "#1c0f38");
+  ctx.fillStyle = ground; ctx.fillRect(0, 386, SCENE_W, SCENE_H - 386);
+  ctx.strokeStyle = "rgba(255,201,77,.16)"; ctx.lineWidth = 2;
+  for (const [lx] of lanternRow){
+    ctx.beginPath(); ctx.moveTo(lx - 8, 392); ctx.lineTo(lx + 8, 392);
+    ctx.moveTo(lx - 5, 400); ctx.lineTo(lx + 5, 400); ctx.stroke();
+  }
+  // stalls (sign + awning mutable)
+  stall(ctx, 140, has("sign-text", 140) ? "MINT" : "TEA",
+    has("stall-awning", 140) ? "#2b8a8a" : "#c93b3b", "#f6e3c2",
+    ["#ffb35c", "#ff6b9d", "#8ad46b", "#ffd98a"]);
+  stall(ctx, 420, has("sign-text", 420) ? "UDON" : "RAMEN",
+    has("stall-awning", 420) ? "#7a4fd0" : "#2b6cb0", "#f6e3c2",
+    ["#ffd98a", "#ff8a3d", "#6bc5d4", "#ffb35c"]);
+  // balloon seller (one balloon mutable)
+  ctx.strokeStyle = "rgba(255,255,255,.65)"; ctx.lineWidth = 1.4;
+  const balloons = [[240, 196, "#4da3ff"], [262, 180, "#ff5d4d"], [286, 198, "#ffc94d"], [252, 214, "#5ee08a"]];
+  for (const [bx, by] of balloons){
+    ctx.beginPath(); ctx.moveTo(238, 318); ctx.quadraticCurveTo(bx, by + 40, bx, by + 17); ctx.stroke();
+  }
+  for (const [bx, by, bc] of balloons){
+    const col = (bx === 262 && has("balloon-color", 262)) ? "#a55eea" : bc;
+    ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 10;
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.ellipse(bx, by, 15, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    ctx.beginPath(); ctx.ellipse(bx - 5, by - 6, 4, 7, -0.4, 0, Math.PI * 2); ctx.fill();
+  }
+  person(ctx, 238, 402, 92, "#b8436b", "#f6e3c2");
+  // umbrella walker (umbrella mutable)
+  const umb = has("umbrella-color", 308) ? "#2fd4c4" : "#ff7a59";
+  ctx.strokeStyle = "#3a2a1a"; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.moveTo(308, 292); ctx.lineTo(312, 356); ctx.stroke();
+  ctx.fillStyle = umb;
+  ctx.beginPath(); ctx.arc(308, 300, 42, Math.PI, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.28)";
+  for (let i = 0; i < 4; i++){
+    ctx.beginPath(); ctx.arc(308, 300, 42 - i * 0, Math.PI + i * Math.PI / 4, Math.PI + (i + 0.5) * Math.PI / 4);
+    ctx.lineTo(308, 300); ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(308, 300, 42, Math.PI, 0); ctx.stroke();
+  person(ctx, 312, 404, 88, "#33507a", null);
+  // festival crowd silhouettes
+  person(ctx, 356, 406, 78, "#5b3a8a", "#ffc94d");
+  person(ctx, 196, 408, 70, "#2b6b5e", null);
+  person(ctx, 486, 408, 82, "#8a3b5e", "#f6e3c2");
+  // crates (counts mutable)
+  crate(ctx, 196, 382, 34);
+  if (!has("crate-count", 196)) crate(ctx, 196, 348, 34);
+  crate(ctx, 446, 384, 36); crate(ctx, 494, 384, 36);
+  if (has("crate-count", 470)) crate(ctx, 470, 348, 36);
+  // Mochi the cat (moves + flips)
+  if (has("cat-position", 96)) cat(ctx, 120, 356, -1); else cat(ctx, 96, 356, 1);
+  // fireflies
+  const fr = rng(level.seed * 7 + 3);
+  ctx.fillStyle = "#ffe98a";
+  for (let i = 0; i < 26; i++){
+    ctx.globalAlpha = 0.25 + fr() * 0.6;
+    ctx.beginPath(); ctx.arc(fr() * SCENE_W, 240 + fr() * 160, 1.8, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
 
-  <section id="panels">
-    <figure class="panel">
-      <canvas id="panel-left" width="600" height="540"></canvas>
-      <figcaption class="panel-tag">Original</figcaption>
-    </figure>
-    <figure class="panel">
-      <canvas id="panel-right" width="600" height="540"></canvas>
-      <figcaption class="panel-tag tag-changed" id="right-tag">Spot the changes</figcaption>
-    </figure>
-    <div id="overlay" hidden></div>
-  </section>
+/* ---------- game state ---------- */
+const $ = id => document.getElementById(id);
+const store = {
+  load(){ try { return JSON.parse(localStorage.getItem("lantern-festival-v3")) || {}; } catch { return {}; } },
+  save(v){ try { localStorage.setItem("lantern-festival-v3", JSON.stringify(v)); } catch {} },
+};
+let save = Object.assign(
+  { unlocked: 0, stars: {}, best: 0, dailyStreak: 0, lastDaily: "", sound: true },
+  store.load());
+const G = {
+  mode: "story", level: buildLevel(0), found: new Set(), score: 0,
+  combo: 1, bestCombo: 1, lastFindAt: 0, mistakes: 0, hintsLeft: 3, hintsUsed: 0,
+  startedAt: 0, elapsed: 0, blitzLeft: 90, blitzFound: 0, playing: false,
+  frozen: false, hintMark: null, wrongMarks: [], particles: [], floaters: [],
+};
+let audioCtx = null;
+function tone(freq, t0, dur, type, vol){
+  if (!save.sound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime + t0);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + t0 + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(audioCtx.currentTime + t0); o.stop(audioCtx.currentTime + t0 + dur);
+  } catch {}
+}
+const sfx = {
+  find(combo){ const base = 523 * Math.pow(1.059, Math.min(combo, 8)); tone(base, 0, .18); tone(base * 1.25, .07, .2); tone(base * 1.5, .14, .26); },
+  wrong(){ tone(160, 0, .22, "sawtooth", .05); },
+  hint(){ tone(880, 0, .15); tone(1174, .1, .2); },
+  win(){ [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * .11, .34)); },
+  lose(){ [392, 330, 262].forEach((f, i) => tone(f, i * .16, .3, "triangle")); },
+};
+function fmtTime(s){ s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function setMsg(t){ $("msg").textContent = t; }
 
-  <footer id="footer">
-    <span id="message">Click a difference in either picture.</span>
-    <span class="keys">Keys: <kbd>H</kbd> hint · <kbd>R</kbd> restart · <kbd>1</kbd>–<kbd>9</kbd> <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> stall · <kbd>N</kbd> next</span>
-  </footer>
-</main>
-<script type="module" src="src/main.js"></script>
+function startLevel(level, keepScore){
+  G.level = level; G.found = new Set(); G.mistakes = 0;
+  G.hintsUsed = 0; G.hintsLeft = G.mode === "hardcore" ? 0 : 3;
+  G.combo = 1; G.bestCombo = 1; G.lastFindAt = 0;
+  G.hintMark = null; G.wrongMarks = []; G.particles = []; G.floaters = [];
+  if (!keepScore) G.score = 0;
+  G.startedAt = performance.now(); G.elapsed = 0; G.playing = true;
+  $("levelName").textContent =
+    (G.mode === "daily" ? "" : "Level " + (level.index + 1) + " · ") + level.name +
+    (level.mirror ? "  (mirrored!)" : "");
+  $("levelStory").textContent = level.story;
+  $("tagR").innerHTML = level.mirror ? "MIRRORED — FIND THE <b>CHANGES</b>" : "FIND THE <b>CHANGES</b>";
+  renderDots(); renderHud();
+  setMsg(level.mirror
+    ? "The right picture is mirrored. Every change is still there — flipped."
+    : "Click a difference on either picture.");
+}
+function renderDots(){
+  const dots = $("dots"); dots.innerHTML = "";
+  if (G.mode === "daily" || G.mode === "blitz") return;
+  for (let i = 0; i < TOTAL_LEVELS; i++){
+    const b = document.createElement("button");
+    b.textContent = i + 1;
+    if (save.stars[i]) b.className = "done";
+    if (i === G.level.index) b.className = "now";
+    b.disabled = i > save.unlocked;
+    b.title = LEVEL_NAMES[i][0] + (save.stars[i] ? " · " + "★".repeat(save.stars[i]) : "");
+    b.onclick = () => startLevel(buildLevel(i));
+    dots.appendChild(b);
+  }
+}
+function renderHud(){
+  $("score").textContent = G.score;
+  $("combo").textContent = "x" + G.combo;
+  $("combo").className = "v" + (G.combo >= 3 ? " combo-hot" : "");
+  $("mistakes").textContent = G.mode === "hardcore" ? G.mistakes + " / 3" : G.mistakes;
+  $("best").textContent = save.best;
+  $("hintBtn").textContent = G.mode === "hardcore" ? "No hints (hardcore)" : "Hint (" + G.hintsLeft + ")";
+  $("hintBtn").disabled = G.hintsLeft <= 0;
+  const pips = G.level.differences.map(d =>
+    '<span class="pip' + (G.found.has(d.id) ? " on" : "") + '"></span>').join("");
+  $("found").innerHTML = pips + " " + G.found.size + " / " + G.level.differences.length;
+}
+function burst(x, y){
+  for (let i = 0; i < 26; i++){
+    const a = Math.random() * Math.PI * 2, v = 0.6 + Math.random() * 2.4;
+    G.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.7,
+      life: 1, color: ["#ffc94d", "#5ee08a", "#ff8a3d", "#fff3c4"][i % 4] });
+  }
+}
+function onClick(side, ev){
+  if (!G.playing || G.frozen) return;
+  const cv = side === "L" ? $("cvL") : $("cvR");
+  const rect = cv.getBoundingClientRect();
+  let x = (ev.clientX - rect.left) / rect.width * SCENE_W;
+  const y = (ev.clientY - rect.top) / rect.height * SCENE_H;
+  if (side === "R" && G.level.mirror) x = SCENE_W - x;
+  const now = performance.now();
+  const hit = G.level.differences.find(d =>
+    !G.found.has(d.id) && (x - d.x) ** 2 + (y - d.y) ** 2 <= d.r * d.r);
+  if (hit){
+    G.found.add(hit.id);
+    G.combo = (now - G.lastFindAt < 6000 && G.lastFindAt) ? Math.min(G.combo + 1, 9) : 1;
+    G.bestCombo = Math.max(G.bestCombo, G.combo);
+    G.lastFindAt = now;
+    const pts = 100 * G.combo;
+    G.score += pts;
+    if (G.mode === "blitz") G.blitzFound++;
+    burst(hit.x, hit.y);
+    G.floaters.push({ x: hit.x, y: hit.y - 24, text: "+" + pts, life: 1 });
+    G.hintMark = null;
+    sfx.find(G.combo);
+    setMsg(hit.label + "!" + (G.combo >= 3 ? " Combo x" + G.combo + " — keep the streak!" : ""));
+    renderHud();
+    if (G.found.size === G.level.differences.length) levelComplete();
+  } else {
+    G.mistakes++; G.combo = 1; G.lastFindAt = 0;
+    G.wrongMarks.push({ x, y, life: 1 });
+    sfx.wrong();
+    const board = side === "L" ? $("boardL") : $("boardR");
+    board.classList.remove("shake"); void board.offsetWidth; board.classList.add("shake");
+    if (G.mode === "blitz"){ G.blitzLeft = Math.max(0, G.blitzLeft - 3); setMsg("Not a difference — 3 seconds lost!"); }
+    else if (G.mode === "hardcore" && G.mistakes >= 3){ renderHud(); return gameOver(false); }
+    else setMsg("Not a difference. Look again — lanterns, signs, windows, Mochi…");
+    renderHud();
+  }
+}
+function levelComplete(){
+  if (G.mode === "blitz"){
+    setMsg("Street cleared! Next street — clock still running.");
+    const next = Math.floor(Math.random() * TOTAL_LEVELS);
+    const score = G.score, left = G.blitzLeft;
+    startLevel(buildLevel(next), true);
+    G.blitzLeft = left; G.score = score; renderHud();
+    return;
+  }
+  G.playing = false;
+  const secs = Math.floor(G.elapsed);
+  const timeBonus = Math.max(0, 180 - secs) * 2;
+  const penalty = G.hintsUsed * 40 + G.mistakes * 15;
+  let total = Math.max(0, G.score + timeBonus - penalty);
+  if (G.mode === "hardcore") total = Math.round(total * 1.5);
+  G.score = total;
+  const stars = (G.mistakes === 0 && G.hintsUsed === 0) ? 3 : (G.mistakes + G.hintsUsed <= 3 ? 2 : 1);
+  if (G.mode === "story" || G.mode === "hardcore"){
+    save.stars[G.level.index] = Math.max(save.stars[G.level.index] || 0, stars);
+    save.unlocked = Math.max(save.unlocked, Math.min(TOTAL_LEVELS - 1, G.level.index + 1));
+  }
+  if (G.mode === "daily"){
+    const today = new Date().toDateString();
+    if (save.lastDaily !== today){ save.dailyStreak++; save.lastDaily = today; }
+  }
+  save.best = Math.max(save.best, total);
+  store.save(save);
+  sfx.win();
+  // confetti bursts over both pictures while the win card appears
+  for (const [cx, cy] of [[140, 150], [280, 110], [420, 150], [200, 240], [360, 240]]) burst(cx, cy);
+  $("winTitle").textContent = G.level.index === TOTAL_LEVELS - 1 && G.mode !== "daily"
+    ? "The festival is whole!" : "Level complete!";
+  $("winStars").innerHTML = [1, 2, 3].map(i =>
+    '<span class="' + (i <= stars ? "on" : "") + '">★</span>').join("");
+  $("winBreakdown").innerHTML =
+    "<div><span>Differences found</span><span>" + G.found.size + " / " + G.level.differences.length + "</span></div>" +
+    "<div><span>Best combo</span><span>x" + G.bestCombo + "</span></div>" +
+    "<div><span>Time</span><span>" + fmtTime(secs) + "</span></div>" +
+    "<div><span>Time bonus</span><span>+" + timeBonus + "</span></div>" +
+    "<div><span>Hints / mistakes</span><span>−" + penalty + "</span></div>" +
+    (G.mode === "hardcore" ? "<div><span>Hardcore bonus</span><span>×1.5</span></div>" : "") +
+    (G.mode === "daily" ? "<div><span>Daily streak</span><span>" + save.dailyStreak + " day(s)</span></div>" : "") +
+    '<div class="total"><span>Score</span><span>' + total + "</span></div>";
+  $("nextBtn").textContent = G.mode === "daily" ? "Play Story" :
+    G.level.index >= TOTAL_LEVELS - 1 ? "Play again from Level 1" : "Next level";
+  renderHud(); renderDots();
+  setTimeout(() => { $("win").hidden = false; }, G.frozen ? 0 : 650);
+}
+function gameOver(won){
+  G.playing = false;
+  sfx.lose();
+  save.best = Math.max(save.best, G.score); store.save(save);
+  $("winTitle").textContent = G.mode === "blitz" ? "Time's up!" : "The night ends…";
+  $("winStars").innerHTML = "";
+  $("winBreakdown").innerHTML =
+    (G.mode === "blitz"
+      ? "<div><span>Differences found</span><span>" + G.blitzFound + "</span></div>"
+      : "<div><span>Three mistakes</span><span>hardcore</span></div>") +
+    "<div><span>Best combo</span><span>x" + G.bestCombo + "</span></div>" +
+    '<div class="total"><span>Score</span><span>' + G.score + "</span></div>";
+  $("nextBtn").textContent = G.mode === "blitz" ? "Blitz again" : "Try again";
+  renderHud();
+  $("win").hidden = false;
+}
+/* Smart hints escalate: quadrant -> neighbourhood ring -> exact ring. */
+$("hintBtn").onclick = () => {
+  if (!G.playing || G.hintsLeft <= 0) return;
+  const left = G.level.differences.filter(d => !G.found.has(d.id));
+  if (!left.length) return;
+  const target = left[Math.floor(Math.random() * left.length)];
+  G.hintsLeft--; G.hintsUsed++;
+  const stage = G.hintsUsed; // 1, 2, 3
+  if (stage === 1){
+    const quad = (target.y < SCENE_H / 2 ? "top" : "bottom") + "-" + (target.x < SCENE_W / 2 ? "left" : "right");
+    G.hintMark = { x: target.x, y: target.y, r: 120, life: 3.2 };
+    setMsg("Hint: one change hides in the " + quad + " of the picture.");
+  } else if (stage === 2){
+    G.hintMark = { x: target.x, y: target.y, r: 64, life: 3.2 };
+    setMsg("Hint: look inside the golden ring.");
+  } else {
+    G.hintMark = { x: target.x, y: target.y, r: target.r + 8, life: 3.2 };
+    setMsg("Hint: it is right there — " + target.label.toLowerCase() + ".");
+  }
+  sfx.hint(); renderHud();
+};
+function setMode(mode){
+  G.mode = mode;
+  document.querySelectorAll("#modes button").forEach(b =>
+    b.classList.toggle("active", b.dataset.mode === mode));
+  $("menu").hidden = true; $("win").hidden = true;
+  $("timeK").textContent = mode === "blitz" ? "Time left" : "Time";
+  if (mode === "blitz"){
+    G.blitzLeft = 90; G.blitzFound = 0; G.score = 0;
+    startLevel(buildLevel(Math.floor(Math.random() * TOTAL_LEVELS)), true);
+    setMsg("Blitz! Find as many differences as you can in 90 seconds. Wrong clicks cost 3s.");
+  } else if (mode === "daily"){
+    startLevel(dailyLevel());
+  } else {
+    startLevel(buildLevel(Math.min(save.unlocked, TOTAL_LEVELS - 1)));
+    if (mode === "hardcore") setMsg("Hardcore: no hints, three mistakes ends the night, 1.5x score.");
+  }
+}
+document.querySelectorAll("#modes button").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$("playBtn").onclick = () => setMode("story");
+$("menuBtn").onclick = () => { $("win").hidden = true; showMenu(); };
+$("nextBtn").onclick = () => {
+  $("win").hidden = true;
+  if (G.mode === "blitz") return setMode("blitz");
+  if (G.mode === "daily") return setMode("story");
+  if (!G.playing && G.mistakes >= 3 && G.mode === "hardcore") return startLevel(buildLevel(G.level.index));
+  startLevel(buildLevel(G.level.index >= TOTAL_LEVELS - 1 ? 0 : G.level.index + 1));
+};
+$("restartBtn").onclick = () => { $("win").hidden = true; startLevel(G.level); };
+$("soundBtn").onclick = () => {
+  save.sound = !save.sound; store.save(save);
+  $("soundBtn").textContent = "Sound: " + (save.sound ? "on" : "off");
+};
+$("cvL").addEventListener("click", ev => onClick("L", ev));
+$("cvR").addEventListener("click", ev => onClick("R", ev));
+function showMenu(){
+  const done = Object.keys(save.stars).length;
+  const totalStars = Object.values(save.stars).reduce((a, b) => a + b, 0);
+  $("progressLine").textContent = done
+    ? "Progress: " + done + " / " + TOTAL_LEVELS + " levels · " + totalStars + " stars · best score " + save.best +
+      (save.dailyStreak ? " · daily streak " + save.dailyStreak : "")
+    : "No levels finished yet — your progress saves automatically.";
+  $("menu").hidden = false;
+}
+/* ---------- rendering loop ---------- */
+function drawBoard(cv, changed, t){
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0, 0, SCENE_W, SCENE_H);
+  ctx.save();
+  if (changed && G.level.mirror){ ctx.translate(SCENE_W, 0); ctx.scale(-1, 1); }
+  drawScene(ctx, G.level, changed);
+  // found rings
+  for (const d of G.level.differences){
+    if (!G.found.has(d.id)) continue;
+    ctx.strokeStyle = "#5ee08a"; ctx.lineWidth = 3.5;
+    ctx.shadowColor = "rgba(94,224,138,.8)"; ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.arc(d.x, d.y, d.r + 4, 0, Math.PI * 2); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#dfffe9"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(d.x - 7, d.y); ctx.lineTo(d.x - 2, d.y + 6); ctx.lineTo(d.x + 8, d.y - 7);
+    ctx.stroke();
+  }
+  // hint ring
+  if (G.hintMark && G.hintMark.life > 0){
+    const h = G.hintMark, pulse = 1 + Math.sin(t / 160) * 0.06;
+    ctx.strokeStyle = "#ffc94d"; ctx.lineWidth = 3.5; ctx.setLineDash([9, 7]);
+    ctx.shadowColor = "rgba(255,201,77,.9)"; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(h.x, h.y, h.r * pulse, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]); ctx.shadowBlur = 0;
+  }
+  // wrong marks
+  for (const m of G.wrongMarks){
+    ctx.strokeStyle = "rgba(255,93,93," + Math.min(1, m.life) + ")"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(m.x - 9, m.y - 9); ctx.lineTo(m.x + 9, m.y + 9);
+    ctx.moveTo(m.x + 9, m.y - 9); ctx.lineTo(m.x - 9, m.y + 9); ctx.stroke();
+  }
+  // particles + floaters (drawn on both boards, scene coordinates)
+  for (const p of G.particles){
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = "800 19px 'Segoe UI', sans-serif"; ctx.textAlign = "center";
+  for (const f of G.floaters){
+    ctx.globalAlpha = Math.max(0, f.life);
+    ctx.fillStyle = "#ffc94d"; ctx.strokeStyle = "rgba(40,20,0,.8)"; ctx.lineWidth = 3;
+    ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+let lastFrame = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
+  if (G.playing && !G.frozen){
+    if (G.mode === "blitz"){
+      G.blitzLeft -= dt;
+      $("time").textContent = fmtTime(G.blitzLeft);
+      $("time").style.color = G.blitzLeft < 15 ? "#ff5d5d" : "";
+      if (G.blitzLeft <= 0){ G.blitzLeft = 0; gameOver(false); }
+    } else {
+      G.elapsed = (now - G.startedAt) / 1000;
+      $("time").textContent = fmtTime(G.elapsed);
+      $("time").style.color = "";
+    }
+    if (G.combo > 1 && now - G.lastFindAt > 6000){ G.combo = 1; renderHud(); }
+    // combo countdown bar: shows how long the streak window stays open
+    const remain = G.lastFindAt ? Math.max(0, 1 - (now - G.lastFindAt) / 6000) : 0;
+    $("comboBar").style.width = (G.combo > 1 ? remain * 100 : 0) + "%";
+  }
+  if (!G.frozen){
+    if (G.hintMark) G.hintMark.life -= dt;
+    for (const m of G.wrongMarks) m.life -= dt * 1.4;
+    G.wrongMarks = G.wrongMarks.filter(m => m.life > 0);
+    for (const p of G.particles){ p.x += p.vx; p.y += p.vy; p.vy += 0.045; p.life -= dt * 1.1; }
+    G.particles = G.particles.filter(p => p.life > 0);
+    for (const f of G.floaters){ f.y -= dt * 34; f.life -= dt * 0.8; }
+    G.floaters = G.floaters.filter(f => f.life > 0);
+  }
+  drawBoard($("cvL"), false, now);
+  drawBoard($("cvR"), true, now);
+  requestAnimationFrame(frame);
+}
+/* ---------- boot + deterministic screenshot states ---------- */
+$("soundBtn").textContent = "Sound: " + (save.sound ? "on" : "off");
+startLevel(buildLevel(0));
+G.playing = false;
+showMenu();
+requestAnimationFrame(frame);
+(function shotState(){
+  const m = location.hash.match(/shot=(\w+)/);
+  if (!m) return;
+  G.frozen = true;
+  const kind = m[1];
+  if (kind === "menu"){ save.unlocked = 7; save.stars = {0:3,1:3,2:2,3:3,4:2,5:3}; save.best = 4820; save.dailyStreak = 4; showMenu(); }
+  if (kind === "play" || kind === "mirror" || kind === "win"){
+    $("menu").hidden = true;
+    save.unlocked = 12; save.best = 4820;
+    startLevel(buildLevel(kind === "mirror" ? 9 : kind === "win" ? 5 : 4));
+    G.playing = kind !== "win";
+    const preFind = kind === "win" ? G.level.differences.length : kind === "mirror" ? 3 : 3;
+    G.level.differences.slice(0, preFind).forEach(d => G.found.add(d.id));
+    G.combo = kind === "play" ? 4 : 2; G.bestCombo = 5;
+    G.score = kind === "win" ? 900 : 1250;
+    G.elapsed = 84; $("time").textContent = "1:24";
+    if (kind === "play"){
+      const d = G.level.differences[2];
+      burst(d.x, d.y);
+      G.floaters.push({ x: d.x, y: d.y - 30, text: "+400", life: 1 });
+      $("comboBar").style.width = "65%";
+      setMsg(G.level.differences[2].label + "! Combo x4 — keep the streak!");
+    }
+    if (kind === "mirror") setMsg("The right picture is mirrored. Every change is still there — flipped.");
+    renderHud(); renderDots();
+    if (kind === "win"){ G.mistakes = 1; G.hintsUsed = 0; levelComplete(); $("win").hidden = false; }
+  }
+})();
+</script>
 </body>
 </html>
