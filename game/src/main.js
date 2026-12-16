@@ -1,8 +1,10 @@
 // Lantern Market glue: draws both panels with found markers, hint ring
 // and misclick cross, keeps the HUD honest, runs the clock, shows the
 // start / win / time-up cards, and wires clicks and keys into the rules
-// in game-state.js. A ?shot=play|start|level2|win query freezes a
-// deterministic mid-game moment for screenshots.
+// in game-state.js. In Mirror Mode (stalls 9-12) the right panel is
+// painted flipped and its markers/hint ring are mirrored to match.
+// A ?shot=play|start|level12|win query freezes a deterministic
+// mid-game moment for screenshots.
 
 import { LEVELS } from "./levels-lantern-market.js";
 import { drawMarketScene } from "./draw-market-scene.js";
@@ -26,6 +28,13 @@ const restartButton = document.getElementById("restart-button");
 const messageEl = document.getElementById("message");
 const overlay = document.getElementById("overlay");
 const levelTabs = [...document.querySelectorAll(".level-tab")];
+const levelChip = document.getElementById("level-chip");
+const levelName = document.getElementById("level-name");
+const mirrorBadge = document.getElementById("mirror-badge");
+const lanternsLit = document.getElementById("lanterns-lit");
+const segments = [...document.querySelectorAll("#progress-segments .segment")];
+const comboBadge = document.getElementById("combo-badge");
+const rightTag = document.getElementById("right-tag");
 
 const game = createGame(LEVELS);
 const foundAt = new Map();
@@ -123,16 +132,27 @@ function drawMisclickCross(ctx, misclick, timeMs) {
 function drawPanel(canvas, altered, panelName) {
   const ctx = canvas.getContext("2d");
   const level = currentLevel(game);
-  drawMarketScene(ctx, level, altered);
+  const mirrored = altered && level.mirror;
+  if (mirrored) {
+    // Mirror Mode: paint the changed twin flipped left-to-right.
+    ctx.save();
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    drawMarketScene(ctx, level, altered, game.litStalls.size);
+    ctx.restore();
+  } else {
+    drawMarketScene(ctx, level, altered, game.litStalls.size);
+  }
+  const place = (diff) => (mirrored ? { ...diff, x: canvas.width - diff.x } : diff);
   const timeMs = now();
   for (const diff of level.diffs) {
     if (game.foundIds.has(diff.id)) {
-      drawFoundMarker(ctx, diff, timeMs - (foundAt.get(diff.id) ?? timeMs - 1000));
+      drawFoundMarker(ctx, place(diff), timeMs - (foundAt.get(diff.id) ?? timeMs - 1000));
     }
   }
   if (game.hintId && timeMs < game.hintUntil) {
     const hinted = level.diffs.find((d) => d.id === game.hintId);
-    if (hinted && !game.foundIds.has(hinted.id)) drawHintRing(ctx, hinted, timeMs);
+    if (hinted && !game.foundIds.has(hinted.id)) drawHintRing(ctx, place(hinted), timeMs);
   }
   if (game.lastMisclick && game.lastMisclick.panel === panelName) {
     drawMisclickCross(ctx, game.lastMisclick, timeMs);
@@ -145,6 +165,16 @@ function renderHud() {
   const left = remainingCount(game);
   foundCounter.innerHTML =
     `Found ${found}/${level.diffs.length} · <strong>${left} left</strong>`;
+  levelChip.textContent = `Level ${game.levelIndex + 1}/${LEVELS.length}`;
+  levelName.textContent = level.name;
+  mirrorBadge.hidden = !level.mirror;
+  lanternsLit.textContent = `Festival lanterns lit ${game.litStalls.size}/${LEVELS.length}`;
+  segments.forEach((seg, i) => seg.classList.toggle("on", i < found));
+  comboBadge.textContent = game.streak >= 2
+    ? `Combo ×${game.streak} · +${game.lastComboBonus}`
+    : `Combo ×${game.streak}`;
+  comboBadge.classList.toggle("hot", game.streak >= 2);
+  rightTag.textContent = level.mirror ? "Mirror image — spot the changes" : "Spot the changes";
   timerEl.textContent = formatClock(game.secondsLeft);
   const share = Math.max(0, Math.min(1, game.secondsLeft / level.seconds));
   timerFill.style.width = `${share * 100}%`;
@@ -170,21 +200,32 @@ function hideOverlay() {
   overlay.innerHTML = "";
 }
 
+function lanternRow() {
+  const dots = LEVELS.map((_, i) =>
+    `<span class="festival-lantern${game.litStalls.has(i) ? " lit" : ""}"></span>`).join("");
+  return `<div class="lantern-row">${dots}</div>
+    <div class="lantern-caption">Festival lanterns lit ${game.litStalls.size}/${LEVELS.length}</div>`;
+}
+
 function showStartCard() {
   game.phase = "start";
   overlay.hidden = false;
   overlay.innerHTML = `
     <div class="overlay-card">
-      <h2>Lantern Market</h2>
-      <p>Two pictures of the night market — seven things changed between them.
-      Click each difference in either picture before the lanterns dim.
-      A wrong click costs 5 seconds. Three hints glow if you get stuck.</p>
+      <h2>Lantern Market — 12 Stalls, 84 Differences</h2>
+      <p class="story">Festival night, and the twelve great lanterns have gone dark.
+      At every stall, seven things changed between the two pictures — find them
+      all to light that stall's lantern again.</p>
+      ${lanternRow()}
+      <p>Click each difference in either picture. Wrong clicks cost 5 seconds and
+      break your combo; streaks of finds earn bonus points. Three hints per stall.
+      Stalls 9–12 are <strong>Mirror Mode</strong>: the right picture is flipped.</p>
       <div class="level-cards">
         ${LEVELS.map((level, i) => `
-          <button type="button" class="level-card" data-start-level="${i}">
-            <b>${i + 1}. ${level.name}</b>
+          <button type="button" class="level-card${level.mirror ? " mirror-card" : ""}" data-start-level="${i}">
+            <b>${i + 1}. ${level.name}${game.litStalls.has(i) ? " · lit" : ""}</b>
             <span>${level.tagline}</span>
-            <span>7 differences · ${formatClock(level.seconds)}</span>
+            <span>7 differences · ${formatClock(level.seconds)}${level.mirror ? ` · <span class="mirror-tag">Mirror</span>` : ""}</span>
           </button>`).join("")}
       </div>
     </div>`;
@@ -200,23 +241,32 @@ function showEndCard() {
     const stars = starRating(game);
     const starText = "★".repeat(stars) + "☆".repeat(3 - stars);
     const isLast = game.levelIndex === LEVELS.length - 1;
+    const allLit = game.litStalls.size === LEVELS.length;
     overlay.innerHTML = `
       <div class="overlay-card">
-        <h2>${level.name} complete!</h2>
+        <h2>${allLit ? "All twelve lanterns blaze!" : `${level.name} complete!`}</h2>
         <div class="stars">${starText}</div>
-        <p>All 7 differences found with ${formatClock(game.secondsLeft)} to spare.</p>
-        <p>Score <strong>${game.score}</strong> · ${game.misclicks} misclick${game.misclicks === 1 ? "" : "s"}</p>
+        ${lanternRow()}
+        <p class="story">${allLit
+          ? "Every stall searched, every difference found — the festival can begin. The market cat approves."
+          : `The ${level.name} lantern flares back to life. ${LEVELS.length - game.litStalls.size} still wait in the dark.`}</p>
+        <p>All 7 differences found with ${formatClock(game.secondsLeft)} to spare ·
+        best combo ×${game.bestStreak} · ${game.misclicks} misclick${game.misclicks === 1 ? "" : "s"} ·
+        ${game.hintsLeft} hint${game.hintsLeft === 1 ? "" : "s"} left</p>
+        <p>Score <strong>${game.score}</strong></p>
         <button type="button" class="big-button" id="next-button">
-          ${isLast ? "Play again from the Fruit Stall" : `Next: ${LEVELS[game.levelIndex + 1].name}`}
+          ${isLast ? "Play again from the Fruit Stall" : `Next stall: ${LEVELS[game.levelIndex + 1].name}${LEVELS[game.levelIndex + 1].mirror ? " (Mirror Mode)" : ""}`}
         </button>
       </div>`;
     document.getElementById("next-button").addEventListener("click", goNext);
   } else if (game.phase === "lost") {
     overlay.innerHTML = `
       <div class="overlay-card">
-        <h2>The lanterns dimmed…</h2>
+        <h2>The lantern stays dark…</h2>
+        ${lanternRow()}
         <p>You found ${game.foundIds.size} of 7 differences in ${level.name}.
-        ${remainingCount(game)} stayed hidden in the market crowd.</p>
+        ${remainingCount(game)} stayed hidden in the market crowd, and this
+        stall's festival lantern is still unlit.</p>
         <button type="button" class="big-button" id="retry-button">Try ${level.name} again</button>
       </div>`;
     document.getElementById("retry-button").addEventListener("click", restartLevel);
@@ -251,7 +301,7 @@ bindPanelClicks(leftCanvas, rightCanvas, (x, y, panel) => {
       playWinFanfare();
       showEndCard();
     } else {
-      playFindChime(game.foundIds.size);
+      playFindChime(game.foundIds.size + game.streak); // pitch climbs with the combo
     }
   } else if (result === "miss") {
     playMisclickThud();
@@ -278,7 +328,9 @@ levelTabs.forEach((tab, i) => {
   tab.addEventListener("click", () => beginLevel(i, i === 0));
 });
 
-// Deterministic screenshot moments: ?shot=play|start|level2|win
+// Deterministic screenshot moments: ?shot=play|start|level12|win
+// (level2 / level4 kept as aliases). The cover shot is a real Mirror
+// Mode moment at stall 9 of 12, mid-combo, with eight lanterns lit.
 function applyShotMode(shot) {
   frozenNow = 100000;
   const settle = (ids) => {
@@ -287,39 +339,55 @@ function applyShotMode(shot) {
       foundAt.set(id, frozenNow - 2000);
     }
   };
+  const lightThrough = (index) => {
+    game.litStalls = new Set(Array.from({ length: index }, (_, i) => i));
+  };
   if (shot === "play") {
-    beginLevel(0, true);
+    beginLevel(8, true); // Dumpling Den, first Mirror Mode stall
+    lightThrough(8);
     settle(["hero-lantern", "stall-sign", "market-cat"]);
-    game.secondsLeft = 107;
-    game.score = 850;
+    game.secondsLeft = 88;
+    game.score = 2450;
     game.hintsLeft = 2;
+    game.streak = 3;
+    game.bestStreak = 3;
+    game.lastComboBonus = 50;
     game.hintId = "string-bulb";
     game.hintUntil = frozenNow + 60000;
-    game.message = "The cat lost its red scarf. 4 to go — a hint glows!";
+    game.message = "The cat lost its scarf. Combo x3 (+50)! 4 to go — a hint glows in the mirror.";
     game.messageKind = "good";
-  } else if (shot === "level2") {
-    beginLevel(1);
+  } else if (shot === "level12" || shot === "level2" || shot === "level4") {
+    beginLevel(11); // Festival Gate, the final Mirror Mode stall
+    lightThrough(11);
     settle(["hero-lantern", "moon", "bunting-flag", "foreground-goods"]);
-    game.secondsLeft = 84;
-    game.score = 1420;
+    game.secondsLeft = 64;
+    game.score = 5120;
     game.hintsLeft = 2;
-    game.message = "A lantern vanished from the stack. 3 to go!";
+    game.streak = 4;
+    game.bestStreak = 4;
+    game.lastComboBonus = 75;
+    game.message = "A festival lantern vanished from the stack. Combo x4 (+75)! 3 to go!";
     game.messageKind = "good";
   } else if (shot === "win") {
-    beginLevel(0, true);
+    beginLevel(11, true);
+    lightThrough(12);
     settle(currentLevel(game).diffs.map((d) => d.id));
     game.phase = "won";
-    game.secondsLeft = 73;
-    game.score = 1980;
+    game.secondsLeft = 58;
+    game.score = 6840;
     game.hintsLeft = 1;
     game.misclicks = 1;
-    game.message = "Every difference found — the market is yours!";
+    game.streak = 6;
+    game.bestStreak = 6;
+    game.lastComboBonus = 125;
+    game.message = "Every difference found — all twelve festival lanterns are lit!";
     game.messageKind = "good";
     showEndCard();
   } else {
-    beginLevel(0, true);
+    beginLevel(8, true);
+    lightThrough(8);
     showStartCard();
-    game.message = "Pick a stall to start hunting.";
+    game.message = "Eight lanterns lit. Pick the next stall — Mirror Mode awaits.";
   }
   render();
 }

@@ -1,9 +1,18 @@
 // Pure game state for Lantern Market: which differences are found, the
-// clock, score, hints and misclicks. No DOM and no canvas in here, so the
-// rules stay testable and main.js only wires state to the page.
+// clock, score, hints, misclicks, the combo streak and the festival
+// lanterns lit so far. No DOM and no canvas in here, so the rules stay
+// testable and main.js only wires state to the page.
+//
+// Combo: consecutive finds without a misclick build a streak; from the
+// second find in a row each find also earns (streak - 1) x 25 bonus
+// points. A misclick breaks the streak back to zero.
+// Mirror Mode (stalls 9-12): the right picture is flipped, so a click
+// on it is mirrored back before the hit test.
 
 export const HINTS_PER_LEVEL = 3;
 export const MISCLICK_PENALTY_SECONDS = 5;
+export const COMBO_BONUS_STEP = 25;
+const PANEL_WIDTH = 600;
 
 export function createGame(levels) {
   return {
@@ -17,6 +26,10 @@ export function createGame(levels) {
     hintId: null,
     hintUntil: 0,
     misclicks: 0,
+    streak: 0,
+    bestStreak: 0,
+    lastComboBonus: 0,
+    litStalls: new Set(), // stalls cleared: their festival lantern is lit
     lastMisclick: null,
     message: "Click a difference in either picture.",
     messageKind: "info",
@@ -40,8 +53,12 @@ export function startLevel(game, levelIndex, keepScore = true) {
   game.hintsLeft = HINTS_PER_LEVEL;
   game.hintId = null;
   game.misclicks = 0;
+  game.streak = 0;
+  game.bestStreak = 0;
+  game.lastComboBonus = 0;
   game.lastMisclick = null;
-  game.message = `${currentLevel(game).name}: find all ${currentLevel(game).diffs.length} differences!`;
+  const mirrorNote = currentLevel(game).mirror ? " Mirror Mode — the right picture is flipped!" : "";
+  game.message = `${currentLevel(game).name}: find all ${currentLevel(game).diffs.length} differences!${mirrorNote}`;
   game.messageKind = "info";
   return game;
 }
@@ -51,10 +68,14 @@ export function startLevel(game, levelIndex, keepScore = true) {
 export function clickPanel(game, x, y, panel) {
   if (game.phase !== "playing") return "ignored";
   const level = currentLevel(game);
+  // In Mirror Mode the right picture is flipped: mirror the click back
+  // into scene coordinates for the hit test (the cross still draws
+  // where the player actually clicked).
+  const testX = panel === "right" && level.mirror ? PANEL_WIDTH - x : x;
   let nearest = null;
   let nearestDist = Infinity;
   for (const d of level.diffs) {
-    const dist = Math.hypot(x - d.x, y - d.y);
+    const dist = Math.hypot(testX - d.x, y - d.y);
     if (dist < nearestDist) {
       nearestDist = dist;
       nearest = d;
@@ -67,23 +88,31 @@ export function clickPanel(game, x, y, panel) {
       return "already";
     }
     game.foundIds.add(nearest.id);
-    game.score += 100 + Math.round(game.secondsLeft / 6);
+    game.streak += 1;
+    game.bestStreak = Math.max(game.bestStreak, game.streak);
+    game.lastComboBonus = game.streak >= 2 ? (game.streak - 1) * COMBO_BONUS_STEP : 0;
+    game.score += 100 + Math.round(game.secondsLeft / 6) + game.lastComboBonus;
     if (game.hintId === nearest.id) game.hintId = null;
     const left = remainingCount(game);
+    const comboNote = game.streak >= 2 ? ` Combo x${game.streak} (+${game.lastComboBonus})!` : "";
     if (left === 0) {
       game.phase = "won";
       game.score += Math.round(game.secondsLeft) * 5;
-      game.message = "Every difference found — the market is yours!";
+      game.litStalls.add(game.levelIndex);
+      game.message = "Every difference found — another festival lantern is lit!";
     } else {
-      game.message = `${nearest.label}. ${left} to go!`;
+      game.message = `${nearest.label}.${comboNote} ${left} to go!`;
     }
     game.messageKind = "good";
     return "found";
   }
   game.misclicks += 1;
+  const hadStreak = game.streak >= 2;
+  game.streak = 0;
+  game.lastComboBonus = 0;
   game.secondsLeft = Math.max(0, game.secondsLeft - MISCLICK_PENALTY_SECONDS);
   game.lastMisclick = { x, y, panel, at: performance.now() };
-  game.message = `Not a difference — minus ${MISCLICK_PENALTY_SECONDS} seconds!`;
+  game.message = `Not a difference — minus ${MISCLICK_PENALTY_SECONDS} seconds!${hadStreak ? " Combo broken." : ""}`;
   game.messageKind = "bad";
   if (game.secondsLeft <= 0) game.phase = "lost";
   return "miss";
