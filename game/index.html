@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Market — Spot the Difference</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <header id="masthead">
+    <div class="brand">
+      <span class="brand-lantern" aria-hidden="true"></span>
+      <div>
+        <h1>Lantern Market</h1>
+        <p>Spot the difference in the night market</p>
+      </div>
+    </div>
+    <nav id="level-picker" aria-label="Choose a level">
+      <button type="button" data-level="0" class="level-tab">1 · Fruit Stall</button>
+      <button type="button" data-level="1" class="level-tab">2 · Lantern Wall</button>
+      <button type="button" data-level="2" class="level-tab">3 · Noodle Cart</button>
+    </nav>
+  </header>
+
+  <section id="hud" aria-label="Game status">
+    <div id="found-counter">Found 0/7 · <strong>7 left</strong></div>
+    <div id="timer-box">
+      <span id="timer-label">Time left</span>
+      <span id="timer">3:00</span>
+      <span id="timer-track"><span id="timer-fill"></span></span>
+    </div>
+    <div id="score-box">Score <strong id="score">0</strong></div>
+    <button type="button" id="hint-button">Hint (3)</button>
+    <button type="button" id="restart-button">Restart</button>
+  </section>
+
+  <section id="panels">
+    <figure class="panel">
+      <canvas id="panel-left" width="600" height="540"></canvas>
+      <figcaption class="panel-tag">Original</figcaption>
+    </figure>
+    <figure class="panel">
+      <canvas id="panel-right" width="600" height="540"></canvas>
+      <figcaption class="panel-tag tag-changed">Spot the changes</figcaption>
+    </figure>
+    <div id="overlay" hidden></div>
+  </section>
+
+  <footer id="footer">
+    <span id="message">Click a difference in either picture.</span>
+    <span class="keys">Keys: <kbd>H</kbd> hint · <kbd>R</kbd> restart · <kbd>1</kbd>–<kbd>3</kbd> level · <kbd>N</kbd> next</span>
+  </footer>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
