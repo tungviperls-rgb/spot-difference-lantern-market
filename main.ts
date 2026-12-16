@@ -1,4 +1,4 @@
-// Lantern Festival — Spot the Difference (V3)
+// Lantern Festival — Spot the Difference (V4: Dawn Market + Ghost Race)
 // Entrypoint, two modes:
 //  - Hand-in (grader): copies game/ + screenshots/ to the output directory
 //    (/output in the grader; MAKEFUN_OUTPUT_DIR stands in for it locally)
@@ -29,7 +29,11 @@ export type DifferenceKind =
   | "window-lit"
   | "flag-flip"
   | "umbrella-color"
-  | "star-missing";
+  | "star-missing"
+  | "firework-color"
+  | "kite-color"
+  | "clock-hands"
+  | "dog-position";
 
 export interface Difference {
   id: string;
@@ -53,7 +57,10 @@ export interface Level {
 
 export const SCENE_W = 560;
 export const SCENE_H = 420;
-export const TOTAL_LEVELS = 18;
+export const TOTAL_LEVELS = 24;
+/** Six play modes; Zen is untimed, Ghost Race pits you against a rival finder. */
+export const MODES = ["story", "blitz", "daily", "hardcore", "zen", "ghost"] as const;
+export type Mode = (typeof MODES)[number];
 
 /** Deterministic PRNG (mulberry32) so every player sees the same puzzles. */
 export function rng(seed: number): () => number {
@@ -86,6 +93,12 @@ const LEVEL_NAMES: Array<[string, string]> = [
   ["Firework Eve", "The sky rehearses for tomorrow's fireworks."],
   ["Grand Parade", "Every stall on the street joins the parade."],
   ["The Eighteenth Lantern", "Mei hangs the final lantern. The festival is whole."],
+  ["Dawn Market", "Grey light, fresh steam — the morning market opens under the lanterns."],
+  ["Kite Over the Canal", "A paper kite climbs to greet the first birds."],
+  ["Mirror Dawn I", "Dawn in the mirror stalls: the street reflects itself awake."],
+  ["Mirror Dawn II", "Two suns, two streets — only one set of changes is real."],
+  ["Mirror Dawn III", "Mochi chases her reflection through the waking market."],
+  ["The Twenty-Fourth Lantern", "Mei hangs one last lantern for the road home. Ten changes hide here."],
 ];
 
 /**
@@ -113,15 +126,25 @@ const ANCHORS: Array<{ kind: DifferenceKind; x: number; y: number; r: number; la
   { kind: "cat-position", x: 96, y: 356, r: 28, label: "Mochi the cat moved" },
   { kind: "crate-count", x: 470, y: 362, r: 30, label: "A crate appeared" },
   { kind: "crate-count", x: 196, y: 368, r: 28, label: "A crate disappeared" },
+  { kind: "firework-color", x: 168, y: 64, r: 30, label: "The firework changed colour" },
+  { kind: "kite-color", x: 392, y: 58, r: 28, label: "The kite changed colour" },
+  { kind: "clock-hands", x: 280, y: 205, r: 24, label: "The tower clock jumped" },
+  { kind: "dog-position", x: 330, y: 392, r: 26, label: "Bun the dog trotted off" },
 ];
 
-/** Differences per level: gentle ramp 5 -> 9, mirror levels stay hard. */
+/** Differences per level: ramp 5 -> 10 across 24 levels (180 in total). */
 export function differenceCount(levelIndex: number): number {
   if (levelIndex < 4) return 5;
   if (levelIndex < 8) return 6;
   if (levelIndex < 12) return 7;
   if (levelIndex < 16) return 8;
-  return 9;
+  if (levelIndex < 20) return 9;
+  return 10;
+}
+
+/** Mirror chapters: Mirror Market (9-12) and Mirror Dawn (21-24). */
+export function isMirrorLevel(levelIndex: number): boolean {
+  return (levelIndex >= 8 && levelIndex < 12) || levelIndex >= 20;
 }
 
 export function buildLevel(levelIndex: number, seedOverride?: number): Level {
@@ -148,7 +171,7 @@ export function buildLevel(levelIndex: number, seedOverride?: number): Level {
     name,
     story,
     seed,
-    mirror: levelIndex >= 8 && levelIndex < 12,
+    mirror: isMirrorLevel(levelIndex),
     differences,
   };
 }
@@ -183,6 +206,46 @@ export function judgeClick(
 export function isLevelComplete(level: Level, found: ReadonlySet<string>): boolean {
   return level.differences.every((d) => found.has(d.id));
 }
+
+/**
+ * Ghost Race rival: finds one difference every `ghostInterval` seconds
+ * (faster on later levels), so the race bar creeps up while you search.
+ */
+export function ghostInterval(levelIndex: number): number {
+  return Math.max(6, 13 - Math.floor(levelIndex / 3));
+}
+export function ghostFoundAt(level: Level, elapsedSeconds: number): number {
+  return Math.min(level.differences.length, Math.floor(elapsedSeconds / ghostInterval(level.index)));
+}
+
+/** Zen mode: no clock, unlimited hints, mistakes never cost points. */
+export function zenScore(found: number, bestCombo: number): number {
+  return found * 100 + Math.max(0, bestCombo - 1) * 25;
+}
+
+/** Accuracy + a festival rank title for the win card. */
+export function accuracy(found: number, mistakes: number): number {
+  return found + mistakes === 0 ? 100 : Math.round((found / (found + mistakes)) * 100);
+}
+export function rankTitle(acc: number, seconds: number, hintsUsed: number): string {
+  if (acc === 100 && hintsUsed === 0 && seconds < 90) return "Lantern Master";
+  if (acc >= 90 && hintsUsed === 0) return "Sharp-Eyed Keeper";
+  if (acc >= 75) return "Festival Watcher";
+  if (acc >= 50) return "Lantern Apprentice";
+  return "Wandering Guest";
+}
+
+/** Achievement badges shown on the menu and unlocked on the win card. */
+export const ACHIEVEMENTS = [
+  { id: "first-find", name: "First Lantern", how: "Find your first difference" },
+  { id: "combo-5", name: "Combo Keeper", how: "Reach a x5 combo" },
+  { id: "flawless", name: "Flawless Night", how: "Finish a level with no mistakes or hints" },
+  { id: "mirror-master", name: "Mirror Master", how: "Clear a Mirror Market or Mirror Dawn level" },
+  { id: "dawn", name: "Dawn Walker", how: "Reach the Dawn Market (level 19)" },
+  { id: "ghost-beater", name: "Ghost Beater", how: "Beat the ghost in Ghost Race" },
+  { id: "daily-3", name: "Three-Day Streak", how: "Keep a 3-day Daily Lantern streak" },
+  { id: "all-stars", name: "Twenty-Four Lanterns", how: "Earn a star on all 24 levels" },
+] as const;
 
 /** Score: base per find, combo multiplier, time bonus, hint/mistake penalties. */
 export function scoreFor(opts: {
