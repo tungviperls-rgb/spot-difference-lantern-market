@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lantern Market — Spot the Difference</title>
+<title>Lantern Market — 12 Stalls, 84 Differences</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,18 +13,38 @@
       <span class="brand-lantern" aria-hidden="true"></span>
       <div>
         <h1>Lantern Market</h1>
-        <p>Spot the difference in the night market</p>
+        <p>12 stalls · 84 differences · light every festival lantern</p>
       </div>
     </div>
-    <nav id="level-picker" aria-label="Choose a level">
-      <button type="button" data-level="0" class="level-tab">1 · Fruit Stall</button>
-      <button type="button" data-level="1" class="level-tab">2 · Lantern Wall</button>
-      <button type="button" data-level="2" class="level-tab">3 · Noodle Cart</button>
+    <nav id="level-picker" aria-label="Choose a stall">
+      <button type="button" data-level="0" class="level-tab" title="1 · Fruit Stall">1</button>
+      <button type="button" data-level="1" class="level-tab" title="2 · Lantern Wall">2</button>
+      <button type="button" data-level="2" class="level-tab" title="3 · Noodle Cart">3</button>
+      <button type="button" data-level="3" class="level-tab" title="4 · Tea House">4</button>
+      <button type="button" data-level="4" class="level-tab" title="5 · Spice Market">5</button>
+      <button type="button" data-level="5" class="level-tab" title="6 · Flower Cart">6</button>
+      <button type="button" data-level="6" class="level-tab" title="7 · Sweet Shop">7</button>
+      <button type="button" data-level="7" class="level-tab" title="8 · Paper Suns">8</button>
+      <button type="button" data-level="8" class="level-tab mirror-tab" title="9 · Dumpling Den — Mirror Mode">9</button>
+      <button type="button" data-level="9" class="level-tab mirror-tab" title="10 · Jasmine Tea — Mirror Mode">10</button>
+      <button type="button" data-level="10" class="level-tab mirror-tab" title="11 · Orchid Cart — Mirror Mode">11</button>
+      <button type="button" data-level="11" class="level-tab mirror-tab" title="12 · Festival Gate — Mirror Mode">12</button>
     </nav>
   </header>
 
+  <section id="level-banner" aria-label="Current stall">
+    <span id="level-chip">Level 1/12</span>
+    <span id="level-name">Fruit Stall</span>
+    <span id="mirror-badge" hidden>Mirror Mode · right picture flipped</span>
+    <span id="lanterns-lit">Festival lanterns lit 0/12</span>
+    <span id="progress-segments" aria-hidden="true">
+      <span class="segment"></span><span class="segment"></span><span class="segment"></span><span class="segment"></span><span class="segment"></span><span class="segment"></span><span class="segment"></span>
+    </span>
+  </section>
+
   <section id="hud" aria-label="Game status">
     <div id="found-counter">Found 0/7 · <strong>7 left</strong></div>
+    <div id="combo-badge">Combo ×0</div>
     <div id="timer-box">
       <span id="timer-label">Time left</span>
       <span id="timer">3:00</span>
@@ -42,14 +62,14 @@
     </figure>
     <figure class="panel">
       <canvas id="panel-right" width="600" height="540"></canvas>
-      <figcaption class="panel-tag tag-changed">Spot the changes</figcaption>
+      <figcaption class="panel-tag tag-changed" id="right-tag">Spot the changes</figcaption>
     </figure>
     <div id="overlay" hidden></div>
   </section>
 
   <footer id="footer">
     <span id="message">Click a difference in either picture.</span>
-    <span class="keys">Keys: <kbd>H</kbd> hint · <kbd>R</kbd> restart · <kbd>1</kbd>–<kbd>3</kbd> level · <kbd>N</kbd> next</span>
+    <span class="keys">Keys: <kbd>H</kbd> hint · <kbd>R</kbd> restart · <kbd>1</kbd>–<kbd>9</kbd> <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> stall · <kbd>N</kbd> next</span>
   </footer>
 </main>
 <script type="module" src="src/main.js"></script>
